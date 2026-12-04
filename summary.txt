@@ -1,0 +1,1 @@
+I am Viswanadh Rallapalli, a seasoned integration specialist who has moved from legacy middleware (WebSphere, WSO2) to MuleSoft and now to cloud-native, event-driven integration on GCP with Salesforce.
