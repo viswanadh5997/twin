@@ -1,6 +1,7 @@
-from openai import OpenAI
+from agents import Agent, OpenAIChatCompletionsModel, Runner, set_tracing_disabled
+from openai import AsyncOpenAI
 from context import TWIN_SYSTEM_PROMPT
-from tools import tools, handle_tool_calls
+from tools import tools
 from styles import CSS, JS, EXAMPLES
 from dotenv import load_dotenv
 import gradio as gr
@@ -10,24 +11,30 @@ load_dotenv(override=True)
 
 MODEL_NAME = "claude-haiku-5-5"
 
-anthropic_api_key = os.getenv('ANTHROPIC_API_KEY')
+anthropic_api_key = os.getenv("ANTHROPIC_API_KEY")
 ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1/"
-anthropic = OpenAI(api_key=anthropic_api_key, base_url=ANTHROPIC_BASE_URL)
+anthropic_client = AsyncOpenAI(
+    api_key=anthropic_api_key,
+    base_url=ANTHROPIC_BASE_URL,
+)
+model = OpenAIChatCompletionsModel(
+    model=MODEL_NAME,
+    openai_client=anthropic_client,
+)
+set_tracing_disabled(True)
 
-system = [{"role": "system", "content": TWIN_SYSTEM_PROMPT}]
+agent = Agent(
+    name="Digital Twin",
+    instructions=TWIN_SYSTEM_PROMPT,
+    model=model,
+    tools=tools,
+)
 
 
 def chat(message, history):
-    messages = system + history + [{"role": "user", "content": message}]
-    response = anthropic.chat.completions.create(model=MODEL_NAME, messages=messages, tools=tools)
-    while response.choices[0].finish_reason == "tool_calls":
-        message = response.choices[0].message
-        tool_calls = message.tool_calls
-        results = handle_tool_calls(tool_calls)
-        messages.append(message)
-        messages.extend(results)
-        response = anthropic.chat.completions.create(model=MODEL_NAME, messages=messages, tools=tools)
-    return response.choices[0].message.content
+    messages = history + [{"role": "user", "content": message}]
+    result = Runner.run_sync(agent, messages)
+    return result.final_output
 
 
 if __name__ == "__main__":
